@@ -1,29 +1,30 @@
 # A Wish Upon a Star — Lantern Box
 
-The page is a static GitHub Pages frontend. Shared boxes, private photos, and timed opening are handled by Supabase. Invite links can add wishes; only the separate owner link can read the wishes, and only after the opening time.
+The public page is hosted on GitHub Pages and connected to the Supabase project. Supabase stores wish boxes and private photos. Invite links can add wishes; the separate owner link can read them only after the opening time.
 
-## Connect Supabase
+## Current setup
 
-1. Create a Supabase project.
-2. Open **SQL Editor** and run [`supabase/setup.sql`](supabase/setup.sql). It creates the box and wish tables, enables row level security, and creates a private photo bucket.
-3. Install the Supabase CLI, sign in, link the project, and deploy the function:
+- The public Supabase project URL and publishable key are configured in `index.html`. A publishable key is intended for browser use. Never add a secret or service-role key to the website or repository.
+- The database schema is versioned in [`supabase/migrations/20261229190000_wish_boxes.sql`](supabase/migrations/20261229190000_wish_boxes.sql). The connected GitHub integration tracks the `main` branch.
+- The Edge Function is in [`supabase/functions/wishbox/index.ts`](supabase/functions/wishbox/index.ts) and is deployed to the connected project. JWT verification is disabled at the gateway because the function validates the private owner and invite tokens itself.
+- [`supabase/setup.sql`](supabase/setup.sql) is available for a manual setup in another Supabase project.
 
-   ```powershell
-   supabase login
-   supabase link --project-ref YOUR_PROJECT_REF
-   supabase functions deploy wishbox
-   ```
+## Deploying function changes
 
-   The function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Keep the service role key in Supabase; never place it in this repository or in `index.html`.
+After changing the function source, deploy it to the Supabase project with the Supabase CLI:
 
-4. In `index.html`, set `SUPABASE_URL` to the project's URL and `SUPABASE_ANON_KEY` to the browser-safe anon or publishable key from the Supabase API settings. These two values are public; the Edge Function checks the private owner and invite tokens.
-5. Commit and push the updated `index.html` to `main`. GitHub Pages will publish it.
+```powershell
+supabase login
+supabase link --project-ref hdblosjyjlxalpymytgm
+supabase functions deploy wishbox
+```
+
+The deployed function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. Keep those in Supabase; never place the service-role key in this repository or in `index.html`.
 
 ## How the links work
 
-- Creating a box makes an owner link and a separate invite link.
-- The owner link contains an unguessable secret in its URL fragment. Keep it private; it is the key to the box and cannot be recovered if lost.
+- Creating a box makes a private owner link and a separate invite link.
+- Keep the owner link private. Anyone who has it can read the wishes after the box opens.
 - The invite link lets people add a name, wish, and optional JPG, PNG, or WebP photo. It cannot read the box.
-- Wishes and photos stay in a private Supabase bucket. The Edge Function only returns the collection and short-lived photo links to the owner after the opening time.
-- This flow does not use email or put wishes in browser LocalStorage.
-
+- Wishes and photos stay in a private Supabase bucket. The function only returns the collection and short-lived photo links to the owner after the opening time.
+- Wishes are not saved in browser LocalStorage and are not sent by email.
